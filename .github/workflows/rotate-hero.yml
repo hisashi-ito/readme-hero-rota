@@ -39,6 +39,22 @@ jobs:
           if not hero_dir.exists():
               raise SystemExit(f"Hero directory not found: {hero_dir}")
 
+          def pick_cycle(items, current, state_path):
+              """使い切るまで同じ画像を選ばない。使い切ったら次の周回に入る。"""
+              names = [p.name for p in items]
+              used = []
+              if state_path.exists():
+                  used = [n for n in state_path.read_text(encoding="utf-8").split() if n in names]
+              remaining = [p for p in items if p.name not in used]
+              if not remaining:
+                  used = []
+                  remaining = items
+              remaining = [p for p in remaining if p.name != current] or remaining
+              sel = random.choice(remaining)
+              used.append(sel.name)
+              state_path.write_text("\n".join(used) + "\n", encoding="utf-8")
+              return sel
+
           images = sorted([
               p for p in hero_dir.iterdir()
               if p.is_file() and p.suffix.lower() in [".png", ".jpg", ".jpeg", ".webp", ".gif"]
@@ -65,7 +81,8 @@ jobs:
               if without_current:
                   candidates = without_current
 
-          selected = random.choice(candidates)
+          current_name = Path(current_src).name if current_src else None
+          selected = pick_cycle(images, current_name, hero_dir / ".rotation-used.txt")
           image_path = f"./{selected.as_posix()}"
 
           # HERO ブロック内の <img src> 属性だけを差し替え(width 等は保持)。
@@ -90,5 +107,6 @@ jobs:
           git add README.md
           # [skip ci]: 他の workflow (tests 等) が誤って起動するのを防ぐ。
           # 各 test workflow に paths-ignore を入れるとさらに堅い。
+          git add -f assets/heroes/.rotation-used.txt
           git commit -m "Rotate README hero image [skip ci]"
           git push
