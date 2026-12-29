@@ -1,1 +1,2 @@
 hero_2.png
+hero_1.png
